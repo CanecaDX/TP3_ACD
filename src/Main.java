@@ -8,6 +8,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.TreeMap;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class Main {
 
@@ -57,54 +60,57 @@ public class Main {
      */
     private static void loadSample(Directory root, String folderName,
                                    String fileName, boolean cambridgeFormat) {
-        // addChild atualiza dois lugares: a lista/mapa de diretórios e a Trie.
         Directory sampleFolder = root.addChild(folderName);
 
-        // O caminho é relativo à pasta de onde o programa foi iniciado.
         Path file = findSampleFile(fileName);
-
-        // Se o arquivo não estiver no lugar esperado, ainda podemos rodar
-        // o programa; apenas esta categoria ficará sem palavras de exemplo.
+        
         if (file == null) {
             System.out.println("Aviso: não encontrei samples/" + fileName + ".");
             return;
         }
 
-        int loaded = 0;
+        // Carrega as palavras do arquivo em uma lista.
+        List<String> words = new ArrayList<>();
 
-        /*
-         * try-with-resources fecha o arquivo automaticamente ao sair do bloco,
-         * inclusive se ocorrer um erro durante a leitura.
-         * UTF_8 é informado explicitamente para preservar a codificação.
-         */
-        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+        try (BufferedReader reader =
+                Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String line;
 
-            // readLine retorna null quando chega ao fim do arquivo.
-            // O segundo critério interrompe a leitura ao alcançar o limite do MVP.
-            while ((line = reader.readLine()) != null && loaded < MAX_WORDS_PER_SAMPLE) {
-                String folderNameFromLine = readFolderName(line, cambridgeFormat);
+            while ((line = reader.readLine()) != null) {
+                String word = readFolderName(line, cambridgeFormat);
 
-                /*
-                 * addChild retorna null se o nome já existe (sem diferenciar
-                 * maiúsculas/minúsculas). Só contamos nomes realmente inseridos.
-                 */
-                if (folderNameFromLine != null
-                        && sampleFolder.addChild(folderNameFromLine) != null) {
-                    loaded++;
+                if (word != null) {
+                    words.add(word);
                 }
             }
+         } catch (IOException e) {
+            System.out.println("Não foi possível ler " + file + ": " + e.getMessage());
+            return;
+         }
 
-            System.out.println("Carregadas " + loaded + " pastas de " + fileName + ".");
-            if (loaded == MAX_WORDS_PER_SAMPLE) {
-                System.out.println("  (limite do MVP: " + MAX_WORDS_PER_SAMPLE
-                        + " nomes por arquivo)");
-            }
-        } catch (IOException e) {
-            // IOException cobre erros de leitura e acesso ao arquivo.
-            System.out.println("Aviso: não foi possível ler " + file + ": " + e.getMessage());
-        }
+         int loaded = insertRandomWords(sampleFolder, words);
+         System.out.println("Carregadas " + loaded + " pastas de " + fileName + ".");
     }
+
+        private static int insertRandomWords(Directory folder, List<String> words) { //função que aleatoriza as palavras dos samples e insere na pasta virtual
+        Collections.shuffle(words); // embaralha a própria lista
+
+        int loaded = 0;
+
+        for (String word : words) {
+            if (loaded >= MAX_WORDS_PER_SAMPLE) {
+                break;
+            }
+
+            // addChild retorna null se essa pasta já existe.
+            // Nesse caso, não aumenta loaded e o laço continua procurando outra.
+            if (folder.addChild(word) != null) {
+                loaded++;
+            }
+        }
+
+        return loaded;
+        }
 
     /**
      * Procura o arquivo no local esperado ao executar da raiz do projeto
@@ -137,11 +143,6 @@ public class Main {
         // trim remove espaços externos; split separa o primeiro termo do restante.
         String candidate = line.trim().split("\\s+", 2)[0];
 
-        /*
-         * BARREIRA/RESTRIÇÃO DE NOMES:
-         * Para simplificar os comandos, o MVP aceita apenas letras ASCII,
-         * números, hífen e sublinhado. Entradas como "a/an" são descartadas.
-         */
         if (!candidate.matches("[A-Za-z0-9_-]+")) {
             return null;
         }
@@ -179,19 +180,19 @@ public class Main {
             } else if (command.equals("pwd")) {
                 System.out.println(current.path());
             } else if (command.equals("ls")) {
-                listDirectories(current);
+                ls(current);
             } else if (command.equals("cd")) {
                 // O retorno pode ser outra pasta ou a mesma pasta se não houver escolha.
-                current = changeDirectory(current, argument);
+                current = cd(current, argument);
             } else if (command.equals("mkdir")) {
-                createDirectory(current, argument, input);
+                mkdir(current, argument, input);
             } else {
                 System.out.println("Comando desconhecido. Digite 'help'.");
             }
         }
     }
 
-    /** Mostra os comandos aceitos pelo MVP. */
+    /** Mostra os comandos aceitos pela sinulação. */
     private static void printHelp() {
         System.out.println("Comandos disponíveis:");
         System.out.println("  ls                 lista subdiretórios");
@@ -203,7 +204,7 @@ public class Main {
     }
 
     /** Lista os filhos da pasta atual, usando a Trie em ordem alfabética. */
-    private static void listDirectories(Directory directory) {
+    private static void ls(Directory directory) { //ListDirectory
         if (directory.children.isEmpty()) {
             System.out.println("Este diretório não possui subdiretórios.");
             return;
@@ -225,7 +226,7 @@ public class Main {
      * Trie por prefixo. Um único resultado entra automaticamente; vários
      * resultados são mostrados para o usuário completar o nome.
      */
-    private static Directory changeDirectory(Directory current, String prefix) {
+    private static Directory cd(Directory current, String prefix) { //ChangeDirectory
         if (prefix.isEmpty()) {
             System.out.println("Uso: cd <nome ou prefixo> (ou cd ..)");
             return current;
@@ -263,7 +264,7 @@ public class Main {
      * Cria uma pasta apenas dentro da simulação. Se já houver nomes começando
      * com o que foi digitado, mostra sugestões antes de confirmar a criação.
      */
-    private static void createDirectory(Directory current, String name, Scanner input) {
+    private static void mkdir(Directory current, String name, Scanner input) { //MKDIR
         if (name.isEmpty()) {
             System.out.println("Uso: mkdir <nome>");
             return;
@@ -325,17 +326,9 @@ public class Main {
         private final String name; // nome que será exibido ao usuário
         private final Directory parent; // pasta anterior; null apenas na raiz
 
-        /*
-         * Mapa de navegação: nome normalizado -> objeto da pasta filha.
-         * TreeMap mantém as chaves ordenadas e permite buscar um nome completo.
-         */
+
         private final Map<String, Directory> children = new TreeMap<>();
 
-        /*
-         * Índice de autocomplete: guarda os nomes dos mesmos filhos, mas
-         * organizados caractere por caractere. A Trie não substitui a árvore
-         * de diretórios; ela acelera as sugestões por prefixo.
-         */
         private final Trie childNames = new Trie();
 
         private Directory(String name, Directory parent) {
@@ -366,90 +359,5 @@ public class Main {
             }
             return parent.path() + "/" + name;
         }
-    }
-
-    /**
-     * Trie que indexa os nomes das subpastas de um Directory.
-     *
-     * BARREIRA CONCEITUAL:
-     * Cada aresta corresponde a um caractere. O texto completo só é um nome
-     * encontrado quando chegamos a um nó terminal (directoryName != null).
-     * Um caminho de caracteres pode ser apenas o início de uma palavra.
-     */
-    private static class Trie {
-        private final TrieNode root = new TrieNode(); // nó vazio que inicia todas as chaves
-
-        /** Insere um nome na Trie, criando os nós de caracteres que faltam. */
-        private void insert(String directoryName) {
-            TrieNode node = root;
-            String key = normalize(directoryName);
-
-            // Avança um nó por caractere. computeIfAbsent cria o nó se necessário.
-            for (int i = 0; i < key.length(); i++) {
-                char character = key.charAt(i);
-                node = node.children.computeIfAbsent(character, ignored -> new TrieNode());
-            }
-
-            // Marca o fim de um nome completo e guarda a forma original para exibição.
-            node.directoryName = directoryName;
-        }
-
-        /**
-         * Retorna nomes que começam com prefix.
-         * @param prefix trecho digitado pelo usuário
-         * @param limit quantidade máxima de sugestões
-         */
-        private java.util.List<String> suggest(String prefix, int limit) {
-            java.util.List<String> results = new java.util.ArrayList<>();
-            TrieNode node = root;
-            String key = normalize(prefix);
-
-            /*
-             * Primeiro percorremos exatamente o prefixo. Se faltar uma aresta,
-             * nenhum nome da Trie começa com esse texto.
-             */
-            for (int i = 0; i < key.length(); i++) {
-                node = node.children.get(key.charAt(i));
-                if (node == null) {
-                    return results; // lista vazia: não há sugestões
-                }
-            }
-
-            /*
-             * Depois do prefixo, coletamos os nomes terminais abaixo daquele nó.
-             * Essa segunda etapa é o autocomplete propriamente dito.
-             */
-            collect(node, results, limit);
-            return results;
-        }
-
-        /** Percorre os descendentes e adiciona nomes completos até atingir limit. */
-        private void collect(TrieNode node, java.util.List<String> results, int limit) {
-            if (results.size() >= limit) {
-                return; // impede que a busca produza uma lista grande demais
-            }
-
-            // Um valor não nulo marca que este nó termina um nome de pasta.
-            if (node.directoryName != null) {
-                results.add(node.directoryName);
-            }
-
-            // TreeMap visita os caracteres em ordem, deixando as sugestões ordenadas.
-            for (TrieNode child : node.children.values()) {
-                collect(child, results, limit);
-                if (results.size() >= limit) {
-                    return;
-                }
-            }
-        }
-    }
-
-    /**
-     * Nó interno da Trie. children contém os próximos caracteres possíveis;
-     * directoryName só é preenchido quando o caminho até aqui forma uma pasta.
-     */
-    private static class TrieNode {
-        private final Map<Character, TrieNode> children = new TreeMap<>();
-        private String directoryName; // null = prefixo parcial; texto = nome completo
     }
 }
