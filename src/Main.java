@@ -186,7 +186,9 @@ public class Main {
                 current = cd(current, argument);
             } else if (command.equals("mkdir")) {
                 mkdir(current, argument, input);
-            } else {
+            } else if (command.equals("clear")) {
+                clear();
+            }else {
                 System.out.println("Comando desconhecido. Digite 'help'.");
             }
         }
@@ -200,7 +202,14 @@ public class Main {
         System.out.println("  cd ..              volta para a pasta anterior");
         System.out.println("  pwd                mostra o caminho atual");
         System.out.println("  mkdir <nome>       cria uma subpasta na simulação");
+        System.out.println("  clear              limpa a tela do terminal");
         System.out.println("  exit               encerra a aplicação");
+    }
+    /** Limpa o conteudo visivel do terminal */
+    private static void clear () {
+        System.out.print("\033[H\033[2J");
+        System.out.flush();
+
     }
 
     /** Lista os filhos da pasta atual, usando a Trie em ordem alfabética. */
