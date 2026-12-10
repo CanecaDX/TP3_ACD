@@ -6,9 +6,7 @@ import java.util.TreeMap;
 
 /**
  * Trie usada para armazenar nomes de diretórios e sugerir nomes por prefixo.
- *
- * Esta classe é pública e está em Trie.java, por isso pode ser usada pela
- * classe Main. TrieNode fica escondido dentro desta classe porque é um detalhe
+ *TrieNode fica dentro desta classe porque é um detalhe
  * interno da implementação da Trie.
  */
 public class Trie {
@@ -56,7 +54,7 @@ public class Trie {
         String key = normalize(prefix);
 
         /*
-         * Primeiro percorremos o prefixo. Se um caractere não estiver na Trie,
+         * Primeiro percorre o prefixo. Se um caractere não estiver na Trie,
          * nenhum nome cadastrado começa com esse prefixo.
          */
         for (int i = 0; i < key.length(); i++) {
@@ -66,10 +64,7 @@ public class Trie {
             }
         }
 
-        /*
-         * Agora estamos no nó correspondente ao prefixo. Percorremos os
-         * descendentes para coletar os nomes completos que continuam daqui.
-         */
+
         collect(node, results, limit);
         return results;
     }
