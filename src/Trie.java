@@ -88,7 +88,6 @@ public class Trie {
             results.add(node.directoryName);
         }
 
-        // TreeMap visita os caracteres em ordem, então as sugestões ficam ordenadas.
         for (TrieNode child : node.children.values()) {
             collect(child, results, limit);
             if (results.size() >= limit) {
@@ -97,10 +96,6 @@ public class Trie {
         }
     }
 
-    /**
-     * Faz a comparação ignorando maiúsculas/minúsculas, mas os nomes retornados
-     * continuam com a capitalização original que foi inserida.
-     */
     private String normalize(String value) {
         return value.toLowerCase(Locale.ROOT);
     }

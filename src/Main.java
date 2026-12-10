@@ -14,11 +14,6 @@ import java.util.List;
 
 public class Main {
 
-    /*
-     * Os arquivos de palavras podem ser grandes. Para a demonstração, lemos no
-     * máximo 5.000 nomes válidos de cada arquivo. Se quiser alterar esse limite,
-     * mude este número.
-     */
     private static final int MAX_WORDS_PER_SAMPLE = 5000;
 
     // Evita despejar milhares de nomes no terminal quando um prefixo é curto.
@@ -27,17 +22,10 @@ public class Main {
     // O comando ls também limita a listagem para manter o terminal legível.
     private static final int MAX_LISTED_DIRECTORIES = 30;
 
-    /**
-     * Método principal obrigatório em uma aplicação Java executável.
-     * Aqui criamos a raiz da simulação, carregamos os exemplos e iniciamos
-     * o ciclo que recebe comandos digitados pelo usuário.
-     */
     public static void main(String[] args) {
         // A raiz é o ponto inicial da árvore de diretórios simulada.
         Directory root = new Directory("Computador", null);
 
-        // Os arquivos de exemplo são listas de palavras, não caminhos reais.
-        // Por isso, cada palavra válida será usada como nome de pasta virtual.
         loadSample(root, "CambridgeWords", "CambridgeWords.txt", true);
         loadSample(root, "EnglishWords", "words.txt", false);
 
@@ -45,13 +33,10 @@ public class Main {
         System.out.println("Os arquivos de samples/ fornecem nomes para pastas virtuais.");
         System.out.println("Digite 'help' para ver os comandos.\n");
 
-        // O programa permanece lendo comandos até o usuário digitar exit/quit.
         runShell(root);
     }
 
     /**
-     * Lê um arquivo de amostra e transforma alguns dos seus termos em
-     * subdiretórios virtuais de uma pasta de categoria.
      *
      * @param root raiz da árvore de diretórios simulada
      * @param folderName nome da categoria que será criada na raiz
@@ -93,7 +78,7 @@ public class Main {
     }
 
         private static int insertRandomWords(Directory folder, List<String> words) { //função que aleatoriza as palavras dos samples e insere na pasta virtual
-        Collections.shuffle(words); // embaralha a própria lista
+        Collections.shuffle(words); 
 
         int loaded = 0;
 
@@ -102,8 +87,7 @@ public class Main {
                 break;
             }
 
-            // addChild retorna null se essa pasta já existe.
-            // Nesse caso, não aumenta loaded e o laço continua procurando outra.
+
             if (folder.addChild(word) != null) {
                 loaded++;
             }
@@ -112,17 +96,12 @@ public class Main {
         return loaded;
         }
 
-    /**
-     * Procura o arquivo no local esperado ao executar da raiz do projeto
-     * e também no caso de o usuário executar o programa a partir de src/.
-     */
     private static Path findSampleFile(String fileName) {
         Path[] candidates = {
             Paths.get("samples", fileName),
             Paths.get("..", "samples", fileName)
         };
 
-        // Verificamos cada caminho possível e devolvemos o primeiro arquivo real.
         for (Path candidate : candidates) {
             if (Files.isRegularFile(candidate)) {
                 return candidate;
@@ -149,10 +128,7 @@ public class Main {
         return candidate;
     }
 
-    /**
-     * Laço principal do terminal simulado. Lê uma linha, separa o comando
-     * do argumento e chama o método responsável por aquele comando.
-     */
+
     private static void runShell(Directory root) {
         Directory current = root; // mantém a pasta em que o usuário está agora
         Scanner input = new Scanner(System.in); // lê o teclado (entrada padrão)
@@ -213,59 +189,51 @@ public class Main {
     }
 
     /** Lista os filhos da pasta atual, usando a Trie em ordem alfabética. */
-    private static void ls(Directory directory) { //ListDirectory
-        if (directory.children.isEmpty()) {
+    private static void ls(Directory directory) {
+        if (!directory.hasChildren()) {
             System.out.println("Este diretório não possui subdiretórios.");
             return;
         }
 
-        // Prefixo vazio significa: sugerir nomes a partir da raiz da Trie.
-        for (String name : directory.childNames.suggest("", MAX_LISTED_DIRECTORIES)) {
+        for (String name : directory.suggestChildren("", MAX_LISTED_DIRECTORIES)) {
             System.out.println("  " + name);
         }
 
-        if (directory.children.size() > MAX_LISTED_DIRECTORIES) {
+        if (directory.getChildrenCount() > MAX_LISTED_DIRECTORIES) {
             System.out.println("  ... e mais "
-                    + (directory.children.size() - MAX_LISTED_DIRECTORIES));
+                    + (directory.getChildrenCount() - MAX_LISTED_DIRECTORIES));
         }
     }
 
-    /**
-     * Implementa cd. Primeiro tenta um nome exato; se não existir, consulta a
-     * Trie por prefixo. Um único resultado entra automaticamente; vários
-     * resultados são mostrados para o usuário completar o nome.
-     */
-    private static Directory cd(Directory current, String prefix) { //ChangeDirectory
+    private static Directory cd(Directory current, String prefix) {
         if (prefix.isEmpty()) {
             System.out.println("Uso: cd <nome ou prefixo> (ou cd ..)");
             return current;
         }
 
-        // ".." usa o vínculo com o pai, não precisa fazer busca na Trie.
         if (prefix.equals("..")) {
-            return current.parent == null ? current : current.parent;
+            return current.getParent() == null ? current : current.getParent();
         }
 
-        // A busca exata é mais clara quando o usuário digitou o nome completo.
-        Directory exact = current.children.get(normalize(prefix));
+        Directory exact = current.getChild(prefix);
+
         if (exact != null) {
             return exact;
         }
 
-        // Aqui ocorre a busca por prefixo que justifica o uso da Trie.
-        java.util.List<String> matches = current.childNames.suggest(prefix, MAX_SUGGESTIONS);
+        List<String> matches = current.suggestChildren(prefix, MAX_SUGGESTIONS);
+
         if (matches.isEmpty()) {
             System.out.println("Nenhum subdiretório começa com '" + prefix + "'.");
         } else if (matches.size() == 1) {
-            // O nome sugerido também é usado como chave para obter o objeto pasta.
-            Directory selected = current.children.get(normalize(matches.get(0)));
-            System.out.println("Autocompletado: " + selected.name);
+            Directory selected = current.getChild(matches.get(0));
+            System.out.println("Autocompletado: " + selected.getName());
             return selected;
         } else {
-            // Barreira de ambiguidade: não escolhemos uma pasta por conta própria.
             System.out.println("Prefixo ambíguo. Continue digitando; opções:");
-            printMatches(matches, current.children.size(), prefix);
+            printMatches(matches, current.getChildrenCount(), prefix);
         }
+
         return current;
     }
 
@@ -273,7 +241,7 @@ public class Main {
      * Cria uma pasta apenas dentro da simulação. Se já houver nomes começando
      * com o que foi digitado, mostra sugestões antes de confirmar a criação.
      */
-    private static void mkdir(Directory current, String name, Scanner input) { //MKDIR
+    private static void mkdir(Directory current, String name, Scanner input) {
         if (name.isEmpty()) {
             System.out.println("Uso: mkdir <nome>");
             return;
@@ -284,25 +252,26 @@ public class Main {
             return;
         }
 
-        if (current.children.containsKey(normalize(name))) {
+        if (current.getChild(name) != null) {
             System.out.println("Já existe um subdiretório com esse nome.");
             return;
         }
 
-        // O aviso usa a Trie para procurar nomes que compartilham este prefixo.
-        java.util.List<String> similar = current.childNames.suggest(name, MAX_SUGGESTIONS);
+        List<String> similar = current.suggestChildren(name, MAX_SUGGESTIONS);
+
         if (!similar.isEmpty()) {
             System.out.println("Já existem pastas que começam com '" + name + "':");
-            printMatches(similar, current.children.size(), name);
+            printMatches(similar, current.getChildrenCount(), name);
+
             System.out.print("Criar '" + name + "' mesmo assim? (s/n): ");
             String answer = input.nextLine().trim();
 
-            // Só a resposta s confirma a ação; qualquer outra resposta cancela.
             if (!answer.equalsIgnoreCase("s")) {
                 System.out.println("Criação cancelada.");
                 return;
             }
         }
+
         current.addChild(name);
         System.out.println("Diretório '" + name + "' criado na simulação.");
     }
@@ -319,54 +288,4 @@ public class Main {
         }
     }
 
-    /**
-     * Padroniza nomes para comparar sem diferenciar maiúsculas/minúsculas.
-     * Locale.ROOT evita regras especiais de letras de acordo com o idioma do PC.
-     */
-    private static String normalize(String value) {
-        return value.toLowerCase(Locale.ROOT);
-    }
-
-    /**
-     * Representa uma pasta da árvore simulada. O campo parent permite voltar
-     * com cd ..; children permite entrar em um filho; childNames é o índice Trie.
-     */
-    private static class Directory {
-        private final String name; // nome que será exibido ao usuário
-        private final Directory parent; // pasta anterior; null apenas na raiz
-
-
-        private final Map<String, Directory> children = new TreeMap<>();
-
-        private final Trie childNames = new Trie();
-
-        private Directory(String name, Directory parent) {
-            this.name = name;
-            this.parent = parent;
-        }
-
-        /**
-         * Insere uma pasta filha e atualiza os dois índices.
-         * @return a nova pasta; null se já havia um filho com esse nome
-         */
-        private Directory addChild(String childName) {
-            String key = normalize(childName);
-            if (children.containsKey(key)) {
-                return null;
-            }
-
-            Directory child = new Directory(childName, this);
-            children.put(key, child);
-            childNames.insert(childName);
-            return child;
-        }
-
-        /** Monta o caminho completo voltando recursivamente até a raiz. */
-        private String path() {
-            if (parent == null) {
-                return name;
-            }
-            return parent.path() + "/" + name;
-        }
-    }
 }
